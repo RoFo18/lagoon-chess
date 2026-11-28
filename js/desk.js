@@ -1,4 +1,4 @@
-// The Front Desk (for the parent) + the Complaint Box (feedback) + daily report to Netlify Forms.
+// The Front Desk (for the parent) + daily report to Netlify Forms.
 import { S, save, today, day } from "./store.js";
 import { h, toast } from "./ui.js";
 import { BELTS } from "./data.js";
@@ -43,20 +43,6 @@ export function deskPage(host) {
   const tagTotals = {};
   for (const c of Object.values(S.cards)) tagTotals[c.tag] = (tagTotals[c.tag] || 0) + 1;
   const rows = days.map((k) => { const d = S.days[k]; return h("tr", {}, h("td", {}, k.slice(5)), h("td", {}, Math.round(d.ms / 60000) + "m"), h("td", {}, `${d.fok}/${d.fq}`), h("td", {}, `${d.mOk}/${d.mSeen}`), h("td", {}, `${d.eWin}/${d.eTry}`), h("td", {}, `${d.sqOk}/${d.sq}`)); });
-  const fb = h("form", { class: "panel", name: "feedback" },
-    h("h2", {}, "The Complaint Box"),
-    h("p", {}, "What's boring? What's broken? What's too easy? Say it plainly. It goes straight to Dad and to whoever builds the next version."),
-    h("label", {}, "Who's writing", h("select", { name: "who" }, h("option", {}, "Akhil"), h("option", {}, "Dad"))),
-    h("label", {}, "About", h("select", { name: "part" }, ["The whole thing", "Flamingo", "Blunder Museum", "Endgame Dojo", "The Square", "Today page", "Looks / design", "Bug"].map((o) => h("option", {}, o)))),
-    h("label", {}, "How much do you like it (1 to 5)", h("input", { name: "score", type: "number", min: 1, max: 5, value: 3 })),
-    h("label", {}, "The complaint", h("textarea", { name: "message", rows: 5, required: true, placeholder: "Be honest. The flamingo can take it." })),
-    h("button", { class: "btn", type: "submit" }, "Send it"));
-  fb.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(fb));
-    try { const r = await post("feedback", { ...f, stats: summaryText() }); if (!r.ok) throw 0; toast("Sent. Thank you for your service."); fb.reset(); }
-    catch { toast("Couldn't send. Try again when you're online."); }
-  });
   host.replaceChildren(
     h("div", { class: "page-head" }, h("div", { class: "eyebrow" }, "Front Desk"), h("h1", {}, "For the parent"), h("p", { class: "sub" }, "Everything here lives on this device. A short daily summary is sent to Dad automatically when there's been activity.")),
     h("div", { class: "panel" }, h("h2", {}, "Last 7 days"),
@@ -74,7 +60,6 @@ export function deskPage(host) {
       h("div", { class: "panel" }, h("h2", {}, "Scanning vs. judgment"),
         h("p", {}, `Exhibits from his games: ${Object.values(S.cards).filter((c) => (c.kind || "scan") === "scan").length} scanning misses, ${Object.values(S.cards).filter((c) => c.kind === "judgment").length} judgment misses.`),
         h("p", { class: "fine" }, "Scanning miss: the piece or line was on the board and he didn't see it. Judgment miss: he saw it and weighed it wrong."))),
-    fb,
     h("div", { class: "panel" }, h("h2", {}, "Settings"),
       h("label", {}, "chess.com username", h("input", { value: S.username, onchange: (e) => { S.username = e.target.value.trim(); save(); toast("Saved."); } })),
       h("div", { class: "row" }, h("button", { class: "btn ghost sm", onclick: () => { maybeSendReport(true); toast("Report sent."); } }, "Send today's report now"))));

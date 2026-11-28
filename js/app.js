@@ -4,7 +4,7 @@ import { h, $, pick, flamingoSVG, toast } from "./ui.js";
 import { warm } from "./engine.js";
 import { loadSprite, Board } from "./board.js";
 import { DRILLS, flamingoSession } from "./flamingo.js";
-import { fetchGames, runAnalysis, pending, dueCards, reviewSession, addOtbGame, TAGS } from "./museum.js";
+import { fetchGames, runAnalysis, pending, dueCards, reviewSession, addOtbGame, purgeExcluded, TAGS } from "./museum.js";
 import { BELTS, HANZI } from "./data.js";
 import { beltState, beltSession, squareSession } from "./dojo.js";
 import { deskPage, maybeSendReport } from "./desk.js";
@@ -29,6 +29,12 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 // ---- background: fetch + analyze his games
 const bg = { msg: "", done: 0, total: 0 };
 async function background() {
+  try {
+    const shared = await fetch("data/otb.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    for (const g of shared) if (!S.games[g.id] && !(S.excluded || []).includes(g.id)) addOtbGame({ id: g.id, moves: g.moves.split(" "), color: g.color, opp: g.opp || "OTB opponent", date: g.date });
+    const ex = await fetch("data/excluded.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    if (ex.length) purgeExcluded(ex);
+  } catch {}
   try {
     if (Date.now() - S.lastFetch > 4 * 3600 * 1000 || !Object.keys(S.games).length) {
       bg.msg = "Checking chess.com for new games…"; paintBg();
@@ -116,6 +122,29 @@ function museumPage(sub) {
   paintBg();
 }
 
+// Split a PGN file that may hold several games.
+function splitPgn(txt) {
+  const parts = txt.replace(/\r/g, "").split(/\n(?=\[Event )/).map((x) => x.trim()).filter(Boolean);
+  return parts.length ? parts : [txt.trim()];
+}
+function importPgnText(txt, fallbackColor) {
+  let added = 0, bad = 0;
+  for (const one of splitPgn(txt)) {
+    const c = new Chess();
+    try { c.loadPgn(one); } catch { bad++; continue; }
+    const hs = c.history();
+    if (hs.length < 12) { bad++; continue; }
+    const hd = c.header ? c.header() : c.getHeaders ? c.getHeaders() : {};
+    const W = (hd.White || "").toLowerCase(), B = (hd.Black || "").toLowerCase();
+    const isMe = (n) => /akhil|foster|akfosd/.test(n);
+    const color = isMe(W) ? "w" : isMe(B) ? "b" : fallbackColor;
+    const date = (hd.Date || "").replace(/\./g, "-").replace(/\?/g, "01");
+    addOtbGame({ moves: hs, color, opp: "OTB opponent", date: /^\d{4}-\d\d-\d\d$/.test(date) ? date : undefined });
+    added++;
+  }
+  return { added, bad };
+}
+
 function otbPage() {
   const c = new Chess();
   const boardHost = h("div", { class: "board-wrap" });
@@ -124,22 +153,31 @@ function otbPage() {
   const board = new Board(boardHost, { orientation: "w" });
   const list = h("div", { class: "pv" });
   const color = h("select", {}, h("option", { value: "w" }, "White"), h("option", { value: "b" }, "Black"));
-  const opp = h("input", { placeholder: "Opponent's name" });
   const upd = () => { const hs = c.history(); list.textContent = hs.map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : "") + m).join(" ") || "No moves yet."; board.setFen(c.fen()); const last = c.history({ verbose: true }).pop(); board.lastMove(last ? last.from : null, last ? last.to : null); board.bind(c, "both", (mv) => { c.move(mv); upd(); }); };
+  const done = (r) => {
+    if (!r.added) return toast(r.bad ? "Couldn't read that. Check the file is a PGN." : "No games found.");
+    toast(`${r.added} game${r.added === 1 ? "" : "s"} added. Stockfish is looking now.` + (r.bad ? ` ${r.bad} couldn't be read.` : ""));
+    location.hash = "#/museum"; background();
+  };
+  const file = h("input", { type: "file", accept: ".pgn,.txt,text/plain", onchange: async (e) => { const f = e.target.files[0]; if (f) done(importPgnText(await f.text(), color.value)); } });
+  const paste = h("textarea", { rows: 4, placeholder: "1. e4 e5 2. Nf3 Nc6 ..." });
   side.replaceChildren(
     h("div", { class: "eyebrow" }, "Blunder Museum · new donation"),
     h("h2", {}, "Add a tournament game"),
-    h("p", {}, "Grab your scoresheet. Play every move, both sides, on this board. Yes, all of them. Replaying your own game is the analysis JJ wanted you to do anyway."),
-    h("label", {}, "I was", color), h("label", {}, "Against", opp),
-    list,
-    h("div", { class: "row" },
-      h("button", { class: "btn ghost sm", onclick: () => { c.undo(); upd(); } }, "Undo"),
-      h("button", { class: "btn ghost sm", onclick: () => board.flip(board.orientation === "w" ? "b" : "w") }, "Flip board"),
-      h("button", { class: "btn", onclick: () => {
-        if (c.history().length < 12) return toast("That's not a game, that's a warm-up. Enter at least 6 moves each.");
-        addOtbGame({ moves: c.history(), color: color.value, opp: opp.value.trim() });
-        toast("Donated. Stockfish is looking at it now."); location.hash = "#/museum"; background();
-      } }, "Send it to the museum")),
+    h("label", {}, "Akhil played", color),
+    h("div", { class: "panel tight" }, h("b", {}, "Upload a PGN file"), h("p", { class: "fine" }, "From the tournament site, a chess app, or anywhere that exports PGN. Files with several games are fine."), file),
+    h("div", { class: "panel tight" }, h("b", {}, "Or paste the moves"), paste, h("button", { class: "btn sm", onclick: () => done(importPgnText(paste.value, color.value)) }, "Add these moves")),
+    h("div", { class: "panel tight" }, h("b", {}, "Or play them in from the scoresheet"),
+      h("p", { class: "fine" }, "Play every move, both sides, on the board. Replaying the game is the analysis JJ wanted anyway."),
+      list,
+      h("div", { class: "row" },
+        h("button", { class: "btn ghost sm", onclick: () => { c.undo(); upd(); } }, "Undo"),
+        h("button", { class: "btn ghost sm", onclick: () => board.flip(board.orientation === "w" ? "b" : "w") }, "Flip board"),
+        h("button", { class: "btn sm", onclick: () => {
+          if (c.history().length < 12) return toast("Enter at least 6 moves each.");
+          addOtbGame({ moves: c.history(), color: color.value, opp: "OTB opponent" });
+          done({ added: 1, bad: 0 });
+        } }, "Send it to the museum"))),
     h("button", { class: "btn ghost sm", onclick: () => (location.hash = "#/museum") }, "Cancel"));
   upd();
 }

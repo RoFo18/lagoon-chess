@@ -53,7 +53,7 @@ export async function fetchGames(onStatus = () => {}) {
       if (g.rules !== "chess" || !g.pgn) continue;
       if (g.time_class === "bullet") continue;
       const id = (g.url || "").split("/").pop() || String(g.end_time);
-      if (S.games[id]) continue;
+      if (S.games[id] || (S.excluded || []).includes(id)) continue;
       const color = (g.white.username || "").toLowerCase() === user ? "w" : "b";
       const opp = color === "w" ? g.black : g.white;
       const mine = color === "w" ? g.white : g.black;
@@ -64,6 +64,18 @@ export async function fetchGames(onStatus = () => {}) {
   S.lastFetch = Date.now();
   save();
   return added;
+}
+
+export function purgeExcluded(ids) {
+  S.excluded = [...new Set([...(S.excluded || []), ...ids])];
+  for (const id of ids) {
+    const g = S.games[id];
+    if (g && g.cards) for (const cid of g.cards) delete S.cards[cid];
+    for (const cid of Object.keys(S.cards)) if (S.cards[cid].gameId === id) { S.sweepFens = (S.sweepFens || []).filter((f) => f !== S.cards[cid].fen); delete S.cards[cid]; }
+    S.mine = (S.mine || []).filter((m) => m.gid !== id);
+    delete S.games[id];
+  }
+  save();
 }
 
 // ---------- analysis ----------
@@ -126,7 +138,7 @@ async function analyzeGame(g, onFrac) {
     const moverBefore = a.score, moverAfter = -b.score;
     if (moverBefore - moverAfter >= 200 && b.score >= 180 && b.score < 9000) {
       const bm = (() => { try { return new Chess(fens[j]).move({ from: b.lines[0].pv[0].slice(0, 2), to: b.lines[0].pv[0].slice(2, 4), promotion: b.lines[0].pv[0][4] || "q" }); } catch { return null; } })();
-      if (bm) S.mine.push({ s: hist.slice(0, j).map((m) => m.san).join(" "), b: b.lines[0].pv[0], bs: bm.san, sc: b.score, pv: b.lines[0].pv.slice(0, 6).join(" "), g: g.opp });
+      if (bm) S.mine.push({ s: hist.slice(0, j).map((m) => m.san).join(" "), b: b.lines[0].pv[0], bs: bm.san, sc: b.score, pv: b.lines[0].pv.slice(0, 6).join(" "), g: g.opp, gid: g.id });
     }
   }
   if (S.mine.length > 200) S.mine = S.mine.slice(-200);
@@ -194,10 +206,11 @@ async function buildCard(g, hist, fens, cd) {
 }
 
 // ---------- adding an over-the-board game ----------
-export function addOtbGame({ moves, color, opp, date }) {
+export function addOtbGame({ moves, color, opp, date, id }) {
   const c = new Chess();
   for (const m of moves) c.move(m);
-  const id = "otb-" + Date.now();
+  id = id || "otb-" + Date.now();
+  if (S.games[id]) return id;
   S.games[id] = { id, url: null, pgn: c.pgn(), color, opp: opp || "OTB opponent", date: date || today(), tc: "otb", analyzed: false };
   save();
   return id;
@@ -246,7 +259,9 @@ export function reviewSession(host, queue, onExit) {
     side.appendChild(head);
     const step = h("div", { class: "step" });
     side.appendChild(step);
-    side.appendChild(h("div", { class: "row end" }, h("button", { class: "btn ghost sm", onclick: exit }, "Leave the museum")));
+    side.appendChild(h("div", { class: "row end" },
+      h("button", { class: "btn ghost sm", onclick: exit }, "Leave the museum"),
+      card.gameId && !String(card.gameId).startsWith("otb") ? h("button", { class: "btn ghost sm", onclick: () => { purgeExcluded([card.gameId]); queue.splice(idx, 1); toast("Removed. That whole game is out of the museum."); next(); } }, "Not my game") : null));
     stepScan();
 
     // Step 1: JJ's checklist. Count your checks and captures before touching anything.
