@@ -83,7 +83,13 @@ let running = false;
 let paused = false;
 export function pauseAnalysis(p) { paused = p; }
 const prio = { otb: 0, daily: 1, rapid: 1, blitz: 2 };
-export function pending() { return Object.values(S.games).filter((g) => !g.analyzed && g.pgn).sort((a, b) => (prio[a.tc] ?? 3) - (prio[b.tc] ?? 3) || (a.date < b.date ? 1 : -1)); }
+// Order: tournament games, then the newest 40 rapid/daily games, then everything else newest first.
+export function pending() {
+  const all = Object.values(S.games);
+  const newest = new Set(all.filter((g) => g.tc === "rapid" || g.tc === "daily").sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 40).map((g) => g.id));
+  const rank = (g) => (g.tc === "otb" ? 0 : newest.has(g.id) ? 1 : 2);
+  return all.filter((g) => !g.analyzed && g.pgn).sort((a, b) => rank(a) - rank(b) || (prio[a.tc] ?? 3) - (prio[b.tc] ?? 3) || (a.date < b.date ? 1 : -1));
+}
 
 export async function runAnalysis(onProgress = () => {}) {
   if (running) return; running = true;
@@ -195,12 +201,17 @@ async function buildCard(g, hist, fens, cd) {
     if (hung) tag = "Hung material";
     else if (bestMove && (bestMove.captured || /[+#]/.test(bestMove.san))) tag = "Missed tactic";
   }
+  // Estimate: a scanning miss is one where the punishment, or the shot he missed, was a single capture or check
+  // he could have seen on the board. Anything else is treated as judgment.
+  let refuteVisible = false;
+  if (reply) { try { const r = new Chess(fens[cd.i + 1]).move({ from: reply.slice(0, 2), to: reply.slice(2, 4), promotion: reply[4] || "q" }); refuteVisible = !!r.captured || /[+#]/.test(r.san); } catch {} }
+  const scanMiss = tag === "Missed mate" || tag === "Walked into mate" || tag === "Hung material" || refuteVisible || !!(bestMove && (bestMove.captured || /[+#]/.test(bestMove.san)));
   return {
     id: g.id + "-" + cd.i, gameId: g.id, url: g.url, fen, color: g.color, opp: g.opp, date: g.date, tc: g.tc,
     moveNo: Math.floor(cd.i / 2) + 1, played: played.san, playedUci: uciOf(played),
     best: best.pv[0], bestSan: bestMove ? bestMove.san : best.pv[0], pv: best.pv.slice(0, 8), bestScore: best.score,
     beforeScore: cd.before, afterScore: cd.after, drop: cd.drop, accept, threat, tag,
-    kind: ["Hung material", "Missed tactic", "Missed mate", "Walked into mate"].includes(tag) ? "scan" : "judgment",
+    kind: scanMiss ? "scan" : "judgment",
     box: 0, due: today(), seen: 0, ok: 0,
   };
 }

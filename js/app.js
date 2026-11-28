@@ -4,7 +4,7 @@ import { h, $, pick, flamingoSVG, toast } from "./ui.js";
 import { warm } from "./engine.js";
 import { loadSprite, Board } from "./board.js";
 import { DRILLS, flamingoSession } from "./flamingo.js";
-import { fetchGames, runAnalysis, pending, dueCards, reviewSession, addOtbGame, purgeExcluded, TAGS } from "./museum.js";
+import { fetchGames, runAnalysis, pending, dueCards, reviewSession, addOtbGame, purgeExcluded, pauseAnalysis, TAGS } from "./museum.js";
 import { BELTS, HANZI } from "./data.js";
 import { beltState, beltSession, squareSession } from "./dojo.js";
 import { deskPage, maybeSendReport } from "./desk.js";
@@ -213,6 +213,7 @@ function route() {
   const q = new URLSearchParams(qs || "");
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#/" + page));
   window.scrollTo(0, 0);
+  pauseAnalysis(page === "dojo" && !!sub); // drills and reviews pause it themselves
   if (page === "flamingo") flamingoPage(sub, +q.get("q") || 0);
   else if (page === "museum") museumPage(sub);
   else if (page === "dojo") dojoPage(sub);

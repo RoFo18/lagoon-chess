@@ -1,4 +1,4 @@
-// Minimal SVG chessboard: tap-to-move, tap-to-select squares, marks, arrows, hidden ("blindfold") mode.
+// Minimal SVG chessboard: tap-to-move, tap-to-select squares, marks, arrows.
 const NS = "http://www.w3.org/2000/svg";
 const FILES = "abcdefgh";
 let spriteP = null;
@@ -25,7 +25,6 @@ export class Board {
     this.orientation = orientation;
     this.coords = coords;
     this.placement = {};
-    this.hidden = false;
     this.marks = []; // {sq, cls}
     this.arrowList = [];
     this.last = null;
@@ -54,7 +53,6 @@ export class Board {
     this.render();
   }
   flip(o) { this.orientation = o; this.render(); }
-  setHidden(h) { this.hidden = h; this.render(); }
   mark(squares, cls) { for (const s of squares) this.marks.push({ sq: s, cls }); this.render(); }
   clearMarks() { this.marks = []; this.arrowList = []; this.render(); }
   arrows(list) { this.arrowList = list; this.render(); }
@@ -106,14 +104,11 @@ export class Board {
         el("text", { x: 0.05, y: i + 0.2, class: "coord " + (i % 2 === 0 ? "on-l" : "on-d") }, svg).textContent = rank;
       }
     }
-    if (!this.hidden) {
-      for (const sq in this.placement) {
-        const [x, y] = this._xy(sq);
-        const g = el("svg", { x, y, width: 1, height: 1, viewBox: "0 0 40 40", class: "pc" }, svg);
-        el("use", { href: "#pc-" + this.placement[sq] }, g);
-      }
+    for (const sq in this.placement) {
+      const [x, y] = this._xy(sq);
+      const g = el("svg", { x, y, width: 1, height: 1, viewBox: "0 0 40 40", class: "pc" }, svg);
+      el("use", { href: "#pc-" + this.placement[sq] }, g);
     }
-    svg.classList.toggle("blind", this.hidden);
     for (const m of this.marks) { const [x, y] = this._xy(m.sq); el("rect", { x: x + 0.04, y: y + 0.04, width: 0.92, height: 0.92, rx: 0.08, class: "mk " + m.cls }, svg); }
     for (const t of this.targets) {
       const [x, y] = this._xy(t);

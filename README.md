@@ -1,6 +1,6 @@
 # Lagoon
 
-A chess training app for one player: blindfold drills (Flamingo), a spaced-repetition trainer built from his own chess.com games (Blunder Museum), and basic endgames against Stockfish (Endgame Dojo).
+A chess training app for one player: scanning and judgment drills (Flamingo), a spaced-repetition trainer built from his own chess.com games (Blunder Museum), and basic endgames against Stockfish (Endgame Dojo).
 
 Static site, no build step. Hosted on Netlify.
 

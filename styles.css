@@ -84,7 +84,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--lagoon);outline-
 .board-wrap{width:100%;max-width:560px;aspect-ratio:1;border-radius:6px;overflow:hidden;box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.35);touch-action:manipulation}
 .board{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 .sq-l{fill:var(--sq-l)} .sq-d{fill:var(--sq-d)}
-.board.blind .sq-l{fill:#f3efe5} .board.blind .sq-d{fill:#cfd9d4}
+
 .hl-last{fill:rgba(196,154,58,.32)} .hl-sel{fill:rgba(45,106,104,.35)}
 .coord{font:600 .2px var(--sans);font-size:.2px} .coord.on-l{fill:#8ea69c} .coord.on-d{fill:#eee8da}
 .tgt{fill:rgba(28,28,26,.22)} .tgt-cap{fill:none;stroke:rgba(28,28,26,.25);stroke-width:.07}
