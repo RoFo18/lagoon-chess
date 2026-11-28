@@ -3,7 +3,7 @@ import { S, save, today, day } from "./store.js";
 import { h, $, pick, flamingoSVG, toast } from "./ui.js";
 import { warm } from "./engine.js";
 import { loadSprite, Board } from "./board.js";
-import { MODES, flamingoSession } from "./flamingo.js";
+import { DRILLS, flamingoSession } from "./flamingo.js";
 import { fetchGames, runAnalysis, pending, dueCards, reviewSession, addOtbGame, TAGS } from "./museum.js";
 import { BELTS, HANZI } from "./data.js";
 import { beltState, beltSession, squareSession } from "./dojo.js";
@@ -15,7 +15,7 @@ const LINES = [
   "Chess training for people who hate chess training.",
   "No puzzles were harmed in the making of this app. Okay, a few.",
   "JJ says chess is 99% tactics. The other 1% is not hanging your queen.",
-  "Flamingos stand on one leg for hours. You can sit for fifteen minutes.",
+  "Flamingos stand on one leg for hours. You can sit for ten minutes.",
   "Every grandmaster was once 1037. Most of them were annoying about it too.",
   "Today's forecast: zero hung pieces. Let's see.",
 ];
@@ -55,15 +55,16 @@ function paintBg() {
 function todayPage() {
   const d = day();
   const due = dueCards().length;
+  const fDone = d.fq >= 10;
   const tasks = [
-    { k: "flamingo", title: "Flamingo", what: "8 blindfold questions", done: d.fq >= 8, prog: `${Math.min(d.fq, 8)}/8`, go: () => { location.hash = "#/flamingo/" + pick(["glance", "wade", "deep"]) + "?q=8"; } },
-    { k: "museum", title: "Blunder Museum", what: due ? `${Math.min(due, 6)} exhibits from your own games` : "Nothing due. Play a rapid game on chess.com and it shows up here.", done: due === 0 || d.mSeen >= Math.min(6, due + d.mSeen), prog: `${d.mSeen} seen`, go: () => { location.hash = "#/museum/tour"; } },
-    { k: "dojo", title: "Endgame Dojo", what: "1 endgame, or 6 Square drills", done: d.eWin >= 1 || d.sq >= 6, prog: d.eWin ? "won one" : `${d.sq}/6 squares`, go: () => { location.hash = "#/dojo"; } },
+    { title: "Flamingo", what: "10 drills, mixed. Starts with the hardest one.", done: fDone, prog: `${Math.min(d.fq, 10)}/10`, go: () => { location.hash = "#/flamingo/mix?q=10"; } },
+    { title: "Blunder Museum", what: due ? `${Math.min(due, 5)} exhibits from your own games` : "Nothing due. Play a rapid game on chess.com and it shows up here.", done: due === 0 || d.mSeen >= Math.min(5, due + d.mSeen), prog: `${d.mSeen} seen`, go: () => { location.hash = "#/museum/tour"; } },
+    { title: "Endgame Dojo", what: "Win 1 endgame, or do 5 Count the Exchange.", done: d.eWin >= 1 || ((d.drills || {}).count || { n: 0 }).n >= 5, prog: d.eWin ? "won one" : `${((d.drills || {}).count || { n: 0 }).n}/5 counts`, go: () => { location.hash = "#/dojo"; } },
   ];
   const all = tasks.every((t) => t.done);
   main.replaceChildren(
     h("div", { class: "page-head" }, h("div", { class: "eyebrow" }, new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })),
-      h("h1", {}, all ? "Done. Go outside." : "Today's set"), h("p", { class: "sub" }, all ? "All three done. The flamingo is proud and slightly confused." : "About fifteen minutes. Do them in any order.")),
+      h("h1", {}, all ? "Done. Go outside." : "Today's set"), h("p", { class: "sub" }, all ? "All three done. The flamingo is proud and slightly confused." : "About ten minutes. Same three every day. Pick the order.")),
     h("div", { class: "tasks" }, tasks.map((t, i) => h("button", { class: "task" + (t.done ? " done" : ""), onclick: t.go },
       h("span", { class: "tnum" }, t.done ? "✓" : String(i + 1)), h("span", { class: "tbody" }, h("b", {}, t.title), h("span", {}, t.what)), h("span", { class: "tprog" }, t.prog)))),
     h("p", { class: "quip" }, pick(LINES)),
@@ -71,17 +72,21 @@ function todayPage() {
   paintBg();
 }
 
-function flamingoPage(mode, quota) {
-  if (mode && MODES[mode]) {
-    return flamingoSession(main, mode, () => (location.hash = "#/flamingo"), { quota, onQuota: () => { toast("Flamingo done for today."); location.hash = "#/today"; } });
+function flamingoPage(sub, quota) {
+  if (sub === "mix" || (sub && DRILLS[sub])) {
+    return flamingoSession(main, { start: sub === "mix" ? "hidden" : sub, quota,
+      onDone: () => { toast("Flamingo done for today."); location.hash = "#/today"; },
+      onExit: () => (location.hash = "#/flamingo") });
   }
   main.replaceChildren(
     h("div", { class: "page-head flam" }, h("div", { class: "bird big", html: flamingoSVG() }),
-      h("div", {}, h("div", { class: "eyebrow" }, "Flamingo"), h("h1", {}, "Hold the board in your head"),
-        h("p", { class: "sub" }, "Strong players don't need to see the pieces to know where they are. Flamingos don't need two legs. Same energy."))),
-    h("div", { class: "cards3" }, Object.entries(MODES).map(([k, m]) => h("button", { class: "mode", onclick: () => (location.hash = "#/flamingo/" + k) },
-      h("div", { class: "eyebrow" }, `Level ${S.flamingo[k]} · best ${S.flamingo.best[k] || 1}`), h("h3", {}, m.name), h("p", {}, m.sub), h("p", { class: "fine" }, m.desc(S.flamingo[k]))))),
-    h("p", { class: "fine center" }, "Three right in a row moves you up a level. A miss moves you down one. The flamingo keeps score."));
+      h("div", {}, h("div", { class: "eyebrow" }, "Flamingo"), h("h1", {}, "See everything. Then judge it."),
+        h("p", { class: "sub" }, "You can already hold a whole game in your head. These drills use that to train what costs you games: missing pieces on the board, missing their threats, and misjudging trades."))),
+    h("button", { class: "mode wide", onclick: () => (location.hash = "#/flamingo/mix") }, h("div", { class: "eyebrow" }, "Recommended"), h("h3", {}, "Mixed set"), h("p", {}, "All five drills, rotating. Hardest first.")),
+    h("p", { class: "fine" }, "Or pick where to start. The set rotates through all five after that."),
+    h("div", { class: "cards3" }, Object.entries(DRILLS).map(([k, m]) => h("button", { class: "mode", onclick: () => (location.hash = "#/flamingo/" + k) },
+      h("div", { class: "eyebrow" }, `Level ${S.flamingo[k] || 1} · best ${S.flamingo.best[k] || S.flamingo[k] || 1}`), h("h3", {}, m.name), h("p", {}, m.sub), h("p", { class: "fine" }, m.lvl(S.flamingo[k] || 1))))),
+    h("p", { class: "fine center" }, "Three right in a row on a drill moves it up a level. A miss moves it down one. No clocks."));
 }
 
 function museumPage(sub) {

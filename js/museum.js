@@ -119,12 +119,26 @@ async function analyzeGame(g, onFrac) {
     const drop = winP(before) - winP(after);
     if (drop >= 0.2 && winP(before) >= 0.25 && winP(after) <= 0.8) cands.push({ i, before, after, drop, afterLines: a.lines });
   }
+  // Mine tactic positions for Flamingo: wherever a move dropped 200+ cp, the other side now has a shot.
+  for (let j = 7; j < fens.length; j++) {
+    const a = cache[j - 1], b = cache[j];
+    if (!a || !b || !b.lines[0].pv.length) continue;
+    const moverBefore = a.score, moverAfter = -b.score;
+    if (moverBefore - moverAfter >= 200 && b.score >= 180 && b.score < 9000) {
+      const bm = (() => { try { return new Chess(fens[j]).move({ from: b.lines[0].pv[0].slice(0, 2), to: b.lines[0].pv[0].slice(2, 4), promotion: b.lines[0].pv[0][4] || "q" }); } catch { return null; } })();
+      if (bm) S.mine.push({ s: hist.slice(0, j).map((m) => m.san).join(" "), b: b.lines[0].pv[0], bs: bm.san, sc: b.score, pv: b.lines[0].pv.slice(0, 6).join(" "), g: g.opp });
+    }
+  }
+  if (S.mine.length > 200) S.mine = S.mine.slice(-200);
   cands.sort((x, y) => y.drop - x.drop);
   g.cards = [];
   for (const cd of cands.slice(0, 3)) {
     await waitIfPaused();
     const card = await buildCard(g, hist, fens, cd);
-    if (card) { S.cards[card.id] = card; g.cards.push(card.id); }
+    if (card) {
+      S.cards[card.id] = card; g.cards.push(card.id);
+      if (card.kind === "scan") { S.sweepFens.push(card.fen); if (S.sweepFens.length > 80) S.sweepFens = S.sweepFens.slice(-80); }
+    }
   }
   g.analyzed = true;
   delete g.pgn;
@@ -174,6 +188,7 @@ async function buildCard(g, hist, fens, cd) {
     moveNo: Math.floor(cd.i / 2) + 1, played: played.san, playedUci: uciOf(played),
     best: best.pv[0], bestSan: bestMove ? bestMove.san : best.pv[0], pv: best.pv.slice(0, 8), bestScore: best.score,
     beforeScore: cd.before, afterScore: cd.after, drop: cd.drop, accept, threat, tag,
+    kind: ["Hung material", "Missed tactic", "Missed mate", "Walked into mate"].includes(tag) ? "scan" : "judgment",
     box: 0, due: today(), seen: 0, ok: 0,
   };
 }
@@ -320,6 +335,7 @@ export function reviewSession(host, queue, onExit) {
       card.seen++;
       bump("mSeen");
       const d = day(); d.tags[card.tag] = (d.tags[card.tag] || 0) + (ok ? 0 : 1);
+      if (!ok) { if ((card.kind || "scan") === "scan") d.scan++; else d.judg++; }
       if (ok) { card.ok++; bump("mOk"); }
       if (first) {
         if (ok) { card.box = Math.min(card.box + 1, 5); card.due = addDays(today(), INTERVALS[card.box]); }
@@ -333,7 +349,7 @@ export function reviewSession(host, queue, onExit) {
       if (ok) p.push(h("p", { class: "good big" }, pick(QUIPS.right)), h("p", {}, san === card.bestSan ? `${san} is the engine's top choice (${fmtScore(card.bestScore)}).` : `${san} works too. The engine's top choice was ${card.bestSan} (${fmtScore(card.bestScore)}).`));
       else p.push(h("p", { class: "bad big" }, pick(QUIPS.wrong)), h("p", {}, `${san} comes out ${fmtScore(mine)}. The move was ${card.bestSan} (${fmtScore(card.bestScore)}).`));
       p.push(h("p", { class: "fine" }, `In the real game you played ${card.played}, which made it ${fmtScore(card.afterScore)}.`));
-      p.push(h("div", { class: "tag-chip" }, card.tag), h("p", { class: "fine" }, TAGS[card.tag]));
+      p.push(h("div", { class: "tag-chip" }, card.tag + ((card.kind || "scan") === "scan" ? " · scanning miss" : " · judgment miss")), h("p", { class: "fine" }, TAGS[card.tag]));
       p.push(h("div", { class: "pv" }, h("span", { class: "eyebrow" }, "Main line "), lineTxt));
       board.setFen(card.fen);
       board.arrows([{ from: card.best.slice(0, 2), to: card.best.slice(2, 4), cls: "a-best" }]);

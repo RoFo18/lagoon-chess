@@ -5,6 +5,7 @@ import { BELTS } from "./data.js";
 import { beltState } from "./dojo.js";
 import { TAGS } from "./museum.js";
 import { HANZI } from "./data.js";
+import { DRILLS } from "./flamingo.js";
 
 function post(form, fields) {
   const body = new URLSearchParams({ "form-name": form, ...fields }).toString();
@@ -17,7 +18,9 @@ export function summaryText(dstr = today()) {
   const lines = [
     `Day: ${dstr}`,
     `Time in app: about ${mins} min`,
-    `Flamingo (blindfold): ${d.fok}/${d.fq} right. Levels now: Glance ${S.flamingo.glance}, Wade ${S.flamingo.wade}, Deep Water ${S.flamingo.deep}`,
+    `Flamingo: ${d.fok}/${d.fq} right. ${Object.entries(d.drills || {}).map(([k, v]) => `${DRILLS[k] ? DRILLS[k].name : k} ${v.ok}/${v.n}`).join(", ") || "no drills"}`,
+    `Flamingo levels: ${Object.keys(DRILLS).map((k) => `${DRILLS[k].name} ${S.flamingo[k] || 1}`).join(", ")}`,
+    `Museum misses today: scanning ${d.scan || 0}, judgment ${d.judg || 0}`,
     `Blunder Museum: ${d.mOk}/${d.mSeen} exhibits solved. Exhibits on file: ${Object.keys(S.cards).length}`,
     `Endgames: ${d.eWin} wins in ${d.eTry} attempts. Square drill: ${d.sqOk}/${d.sq}`,
     `Missed today, by type: ${Object.entries(d.tags).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}`,
@@ -63,8 +66,14 @@ export function deskPage(host) {
         Object.keys(tagTotals).length ? h("ul", { class: "plain" }, Object.entries(tagTotals).sort((a, b) => b[1] - a[1]).map(([k, v]) => h("li", {}, h("b", {}, `${k}: ${v}`), h("div", { class: "fine" }, TAGS[k])))) : h("p", {}, "No games analyzed yet.")),
       h("div", { class: "panel" }, h("h2", {}, "Endgame belts"),
         h("ul", { class: "plain" }, BELTS.map((b) => { const st = beltState(b.id); return h("li", {}, `${b.title}: ${st.mastered ? "mastered" : `${st.days}/3 stamps`} (${st.attempts} tries)`); })),
-        h("p", { class: "fine" }, `Blindfold levels: Glance ${S.flamingo.glance}, Wade ${S.flamingo.wade}, Deep Water ${S.flamingo.deep}.`),
-        h("p", { class: "fine" }, `Seals found: ${S.seals.length} of ${HANZI.length}.`))),
+        h("p", { class: "fine" }, `Seals found: ${S.seals.length} of ${HANZI.length}.`)),
+      h("div", { class: "panel" }, h("h2", {}, "Flamingo drills, last 7 days"),
+        h("table", { class: "tbl" }, h("tr", {}, ["Drill", "Level", "Right", "Accuracy"].map((x) => h("th", {}, x))),
+          Object.entries(DRILLS).map(([k, m]) => { let n = 0, ok = 0; for (const dd of days) { const x = (S.days[dd].drills || {})[k]; if (x) { n += x.n; ok += x.ok; } } return h("tr", {}, h("td", {}, m.name), h("td", {}, S.flamingo[k] || 1), h("td", {}, `${ok}/${n}`), h("td", {}, n ? Math.round((ok / n) * 100) + "%" : "–")); })),
+        h("p", { class: "fine" }, "Sweep and Their Eyes measure scanning and switching. Count the Exchange and Calculate & Appraise measure judgment.")),
+      h("div", { class: "panel" }, h("h2", {}, "Scanning vs. judgment"),
+        h("p", {}, `Exhibits from his games: ${Object.values(S.cards).filter((c) => (c.kind || "scan") === "scan").length} scanning misses, ${Object.values(S.cards).filter((c) => c.kind === "judgment").length} judgment misses.`),
+        h("p", { class: "fine" }, "Scanning miss: the piece or line was on the board and he didn't see it. Judgment miss: he saw it and weighed it wrong."))),
     fb,
     h("div", { class: "panel" }, h("h2", {}, "Settings"),
       h("label", {}, "chess.com username", h("input", { value: S.username, onchange: (e) => { S.username = e.target.value.trim(); save(); toast("Saved."); } })),
