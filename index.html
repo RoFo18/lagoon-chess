@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lagoon · chess training</title>
+<meta name="description" content="Chess training for people who hate chess training.">
+<meta name="theme-color" content="#f5f2ea">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600&text=%E6%A3%8B%E7%8E%8B%E5%90%8E%E8%BD%A6%E9%A9%AC%E8%B1%A1%E5%85%B5%E5%B0%86%E6%9D%80%E5%92%8C%E8%83%9C%E5%BC%83%E6%AE%8B%E5%B1%80&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c1c1a'/%3E%3Cpath d='M18 26V14c4-2 4-7 0-8-3-1-5 2-3 4' fill='none' stroke='%23f5f2ea' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/today"><span class="mark" aria-hidden="true"></span>Lagoon<span class="beta">beta</span></a>
+  <nav>
+    <a href="#/today">Today</a>
+    <a href="#/flamingo">Flamingo</a>
+    <a href="#/museum">Museum</a>
+    <a href="#/dojo">Dojo</a>
+    <a href="#/desk">Desk</a>
+  </nav>
+  <div id="flock" class="flock" aria-hidden="true"></div>
+</header>
+<main id="main"><p class="loading">Filling the lagoon…</p></main>
+<footer class="foot">
+  <span>Lagoon, a beta. Stockfish runs on your device.</span>
+  <a href="#/about">Colophon</a>
+</footer>
+
+<!-- Static copies of the forms so Netlify registers them at deploy. -->
+<form name="feedback" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input name="bot-field"><input name="who"><input name="part"><input name="score"><textarea name="message"></textarea><textarea name="stats"></textarea>
+</form>
+<form name="daily-report" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input name="bot-field"><input name="day"><textarea name="summary"></textarea>
+</form>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

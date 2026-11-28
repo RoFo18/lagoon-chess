@@ -1,0 +1,19 @@
+[build]
+  publish = "."
+
+# Proxy chess.com's public API through our own domain (no CORS surprises).
+[[redirects]]
+  from = "/cc/*"
+  to = "https://api.chess.com/pub/:splat"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/vendor/sf.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
